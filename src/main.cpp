@@ -111,7 +111,23 @@ void aoDesconectarMQTT()
   Serial.println("broker desconectado - as mensagens vao ser salvas em fila");
 }
 
+void enviarTelemetria()
+{
+  static uint16_t sequencia = 0;
+  JsonDocument doc;
+  doc["dispositivo"] = CLIENT_ID;
+  doc["seq"] = sequencia ++;
+  doc["temp"] = 35.4;
+  doc["rssi"] = WiFi.RSSI();
+  doc["timestamp"] = millis()/1000;
 
+  String json;
+  serializeJson(doc,json);
+
+  bool enviou = conectividade.publicar(0, json); //publica no topico do indice 0
+  Serial.printf("telemetria %s: %S\n", enviou? "enviada":"na fila", json.c_str());
+  
+}
 
 void verificarBotao()
 {
