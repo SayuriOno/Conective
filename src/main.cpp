@@ -88,6 +88,8 @@ void iniciarConexao()
 
   conectividade.configurarStatus(BASE_TOPICO "/status");
 
+  conectividade.registrarCallbackMensagem(aoReceberMensagemMQTT);
+
   // Funcao que da a partida na conexao. Ela so liga o WiFi e precisa do parametro qual rede usar.
   conectividade.beginSimples(WIFI_SALVO, {BROKER, PORTA_BROKER, CLIENT_ID, "",""}, topicos);
 }
@@ -134,6 +136,12 @@ void enviarTelemetria()
   Serial.printf("telemetria %s: %S\n", enviou? "enviada":"na fila", json.c_str());
   
 }
+
+void aoReceberMensagemMQTT(const char* topico, const Sring & mensagem);
+{
+  Serial.printf("recebido")
+}
+
 
 void verificarBotao()
 {
