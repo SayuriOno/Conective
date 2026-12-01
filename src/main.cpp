@@ -1,11 +1,19 @@
 #include <Arduino.h>
 #include <ConectividadeESP32.h>
+#include <ArduinoJson.h>
+
 
 void iniciarConexao();
 void aoSalvarPortal(const String& ssid);
 void aoConectarWiFi();
 void aoDesconectarWiFi();
 void verificarBotao();
+void aoConectarMQTT();
+void aoDesconectarMQTT();
+void enviarTelemetria();
+void aoReceberMensagemMQTT(const char* topico, const Sring & mensagem);
+void confirmarRecebimentoMensagem(const char* id, bool ok, const String & texto);
+
 
 #define NOME_PORTAL "Portal_SayuriOno" //nome da rede para configurar o WiFi
 #define SENHA_PORTAL nullptr //ponteiro vazio -> Sem senha.
@@ -16,6 +24,18 @@ const uint32_t TEMPO_PORTAL_SEG = 120; //portal aberto pelo botao fecha apos 2mi
 #define BROKER "test.mosquitto.org"
 #define PORTA_BROKER 1883
 #define CLIENT_ID "esp32-sayuri-20070711"
+#define BASE_TOPICO "senai134/sayuri"
+const uint32_t INTERVALO_ENVIO_MS = 5000;
+// --- TOPICOS GLOBAIS ---( a biblioteca so guarda o enderaco)
+const char* TOPICO_PUB[] = {
+  BASE_TOPICO "/telemetria", //indice 0 -> envia os dados
+  BASE_TOPICO "/resposta" //indice 1 -> confirma o comando
+};
+
+const char* TOPICO_SUB [] = {
+  BASE_TOPICO "/comando" //indice 0 -> recebe o comando
+};
+ConfigTopicos topicos = {TOPICO_PUB,2,TOPICO_SUB,1};
 
 //====== Hardware ======
 const int PINO_BOOT = 0;
@@ -55,8 +75,13 @@ void iniciarConexao()
   // Registra a funcao chamada quando a conexao que existia cai.
   conectividade.registrarCallbackWiFiDesconectado(aoDesconectarWiFi);
 
+   conectividade.registrarCallbackMQTTconetado(aoConectarMQTT);
+
+  // Registra a funcao chamada quando a conexao que existia cai.
+  conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
+
   // Funcao que da a partida na conexao. Ela so liga o WiFi e precisa do parametro qual rede usar.
-  conectividade.beginSomenteWiFi(WIFI_SALVO);
+  conectividade.beginSimples(WIFI_SALVO, {BROKER, PORTA_BROKER, CLIENT_ID, "",""}, topicos);
 }
 
 void aoSalvarPortal(const String& ssid)
@@ -73,6 +98,18 @@ void aoDesconectarWiFi()
 {
   Serial.printf("WiFi desconectado - tentando reconectar.");
 }
+
+void aoConectarMQTT()
+{
+  Serial.printf("conectado ao broker %s:%d como %s\n\r", BROKER,PORTA_BROKER, CLIENT_ID);
+}
+
+void aoDesconectarMQTT()
+{
+  Serial.println("broker desconectado - as mensagens vao ser salvas em fila");
+}
+
+
 
 void verificarBotao()
 {
