@@ -53,7 +53,13 @@ void loop()
 {
   conectividade.update();
   verificarBotao();
+static uint32_t ultimoEnvio_ms = 0;
 
+  if(millis() - ultimoEnvio_ms > INTERVALO_ENVIO_MS )
+  {
+    ultimoEnvio_ms = millis();
+    enviarTelemetria();
+  }
 }
 
 void iniciarConexao()
