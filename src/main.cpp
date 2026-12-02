@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <ConectividadeESP32.h>
 #include <ArduinoJson.h>
+#include <time.h>
 
 
 void iniciarConexao();
@@ -13,7 +14,7 @@ void aoDesconectarMQTT();
 void enviarTelemetria();
 void aoReceberMensagemMQTT(const char* topico, const Sring & mensagem);
 void confirmarRecebimentoMensagem(const char* id, bool ok, const String & texto);
-
+time_t tempoAgora_posix();
 
 #define NOME_PORTAL "Portal_SayuriOno" //nome da rede para configurar o WiFi
 #define SENHA_PORTAL nullptr //ponteiro vazio -> Sem senha.
@@ -25,7 +26,14 @@ const uint32_t TEMPO_PORTAL_SEG = 120; //portal aberto pelo botao fecha apos 2mi
 #define PORTA_BROKER 1883
 #define CLIENT_ID "esp32-sayuri-20070711"
 #define BASE_TOPICO "senai134/sayuri"
-const uint32_t INTERVALO_ENVIO_MS = 5000;
+const uint32_t INTERVALO_ENVIO_MS = 5000LU ;
+//------RELOGIO-----------
+#define FUSO_HORARIO "<-03>3"
+#define SERVIDOR_NTP_1 "pool.ntp.org"
+#define SERVIDOR_NTP_2 "time.google.com"
+//Em C, o #define cria um "atalho" que troca um nome por um valor ou trecho de código antes de o programa ser compilado.
+const time_t TS_MINIMO = 1767225600LL; // refere-se ao dia 1/1/2026 as 00:00 
+
 // --- TOPICOS GLOBAIS ---( a biblioteca so guarda o enderaco)
 const char* TOPICO_PUB[] = {
   BASE_TOPICO "/telemetria", //indice 0 -> envia os dados
@@ -102,6 +110,7 @@ void aoSalvarPortal(const String& ssid)
 void aoConectarWiFi()
 {
   Serial.printf("Conectado a %s - IP %s", conectividade.ssidAtual().c_str(), WiFi.localIP().toString().c_str());
+  configTzTime(FUSO_HORARIO,SERVIDOR_NTP_1, SERVIDOR_NTP_2);
 }
 
 void aoDesconectarWiFi()
@@ -127,7 +136,7 @@ void enviarTelemetria()
   doc["seq"] = sequencia ++;
   doc["temp"] = 35.4;
   doc["rssi"] = WiFi.RSSI();
-  doc["timestamp"] = millis()/1000;
+  doc["timestamp"] = (uint32_t)tempoAgora_posix();
 
   String json;
   serializeJson(doc,json);
@@ -140,6 +149,14 @@ void enviarTelemetria()
 void aoReceberMensagemMQTT(const char* topico, const Sring & mensagem);
 {
   Serial.printf("recebido")
+}
+time_t tempoAgora_posix()
+{
+  time_t agora = time(nullptr);//variavel de tipo time
+  //mesma coisa que time(agora)
+  if(agora < TS_MINIMO) return 0;//clasura de guarda = nao retorna hora que for menor que o minimo 
+
+  return agora;
 }
 
 
@@ -166,6 +183,4 @@ void verificarBotao()
  if(conectividade.portalAtivo())return;
 
  conectividade.iniciarPortalConfiguracao(NOME_PORTAL, SENHA_PORTAL, TEMPO_PORTAL_SEG);
-
-
 }
